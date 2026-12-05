@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PULSESYNC // Dual-Motor Xbox Haptic Visualizer</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <canvas id="bgCanvas"></canvas>
+
+  <div class="hud-shell" id="hudShell">
+    <!-- Top Status Bar -->
+    <header class="topbar glass">
+      <div class="brand">
+        <div class="brand-orb" id="brandOrb"></div>
+        <div>
+          <h1>PULSESYNC <span class="tag">XINPUT DUAL-MOTOR</span></h1>
+          <p class="subtitle">Real-time WASAPI Audio Loopback &rarr; Xbox Dual-Rumble Telemetry</p>
+        </div>
+      </div>
+
+      <div class="status-pills">
+        <div class="pill" id="audioStatusPill">
+          <span class="dot"></span>
+          <span id="audioStatusText">AUDIO IDLE</span>
+        </div>
+        <div class="pill" id="ctrlStatusPill">
+          <span class="dot"></span>
+          <span id="ctrlStatusText">SCANNING CONTROLLER...</span>
+        </div>
+        <select id="deviceSelect" class="device-select" title="WASAPI Loopback Audio Device"></select>
+        <button id="syncToggleBtn" class="btn btn-primary active">SYNC: ON</button>
+      </div>
+    </header>
+
+    <!-- Main 3-Column Stage -->
+    <main class="stage">
+      <!-- Left Column: YouTube Player & Frequency Stats -->
+      <section class="col col-left">
+        <div class="panel glass">
+          <div class="panel-header">
+            <h2>YOUTUBE MUSIC DECK</h2>
+            <span class="badge">LIVE LOOPBACK</span>
+          </div>
+          <div class="yt-input-row">
+            <input
+              type="text"
+              id="ytUrlInput"
+              placeholder="Paste YouTube URL or Video ID..."
+              value="https://www.youtube.com/watch?v=5qap5aO4i9A"
+            />
+            <button id="ytLoadBtn" class="btn btn-accent">LOAD</button>
+          </div>
+          <div class="yt-presets">
+            <button class="chip" data-vid="jfKfPfyJRdk">Lofi Girl</button>
+            <button class="chip" data-vid="4xDzrJKXOOY">Synthwave</button>
+            <button class="chip" data-vid="S3o4-c4x-f4">Bass Boosted</button>
+          </div>
+          <div class="yt-frame-wrap">
+            <iframe
+              id="ytPlayer"
+              src="https://www.youtube.com/embed/jfKfPfyJRdk?enablejsapi=1&rel=0"
+              title="YouTube Music Player"
+              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+              allowfullscreen
+            ></iframe>
+          </div>
+          <p class="hint">
+            Plays directly here OR in any browser tab—system audio is captured automatically at ~60 FPS.
+          </p>
+        </div>
+
+        <div class="panel glass">
+          <div class="panel-header">
+            <h2>SPECTRUM &amp; DYNAMICS</h2>
+            <span class="mono" id="sampleRateLabel">48000 Hz</span>
+          </div>
+          <div class="stat-grid">
+            <div class="stat-card">
+              <span class="stat-label">EST. BPM</span>
+              <span class="stat-val neon-cyan" id="bpmVal">--</span>
+            </div>
+            <div class="stat-card">
+              <span class="stat-label">RMS LEVEL</span>
+              <span class="stat-val" id="rmsDbVal">-60.0 dB</span>
+            </div>
+            <div class="stat-card">
+              <span class="stat-label">PEAK</span>
+              <span class="stat-val neon-pink" id="peakDbVal">-60.0 dB</span>
+            </div>
+          </div>
+
+          <div class="band-meters">
+            <div class="meter-row">
+              <span>BASS (24–145Hz)</span>
+              <div class="bar-track"><div class="bar-fill bass" id="bassBar"></div></div>
+              <span class="mono" id="bassPct">0%</span>
+            </div>
+            <div class="meter-row">
+              <span>MIDS (145–1.6kHz)</span>
+              <div class="bar-track"><div class="bar-fill mid" id="midBar"></div></div>
+              <span class="mono" id="midPct">0%</span>
+            </div>
+            <div class="meter-row">
+              <span>HIGHS (1.6–8kHz)</span>
+              <div class="bar-track"><div class="bar-fill high" id="highBar"></div></div>
+              <span class="mono" id="highPct">0%</span>
+            </div>
+            <div class="meter-row">
+              <span>STEREO L / R</span>
+              <div class="stereo-tracks">
+                <div class="bar-track"><div class="bar-fill stereo-l" id="stereoLBar"></div></div>
+                <div class="bar-track"><div class="bar-fill stereo-r" id="stereoRBar"></div></div>
+              </div>
+              <span class="mono" id="stereoVal">L/R</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Center Column: Crazy Reactive Visualizer & Beat Flight Game -->
+      <section class="col col-center">
+        <div class="viz-stage glass" id="vizStage">
+          <canvas id="vizCanvas"></canvas>
+          <div class="viz-overlay-top">
+            <div class="stage-tabs">
+              <button class="stage-tab active" id="tabGame">BEAT FLIGHT</button>
+              <button class="stage-tab" id="tabViz">CORE VIZ</button>
+            </div>
+            <div class="game-hud" id="gameHud">
+              <span class="hud-stat">SCORE <b id="gameScore">0</b></span>
+              <span class="hud-stat combo">COMBO <b id="gameCombo">1x</b></span>
+              <span class="hud-stat best">BEST <b id="gameBest">0</b></span>
+              <button class="stage-tab" id="resetGameBtn" title="Reset Score">RESET</button>
+            </div>
+            <div class="viz-right-badges">
+              <span class="viz-mode-badge" id="vizModeBadge">MODE: DUAL SPLIT</span>
+              <span class="beat-badge" id="beatBadge">BEAT</span>
+            </div>
+          </div>
+          <div class="game-controls-hint" id="gameHint">
+            L-STICK / D-PAD / WASD to Fly &bull; A / RT / SPACE to Dash &bull; Beats Spawn Live Obstacles!
+          </div>
+          <div class="viz-overlay-bottom">
+            <div class="osc-wrap">
+              <canvas id="oscCanvas"></canvas>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Right Column: Dual-Motor Xbox Controller & Haptic Tuning -->
+      <section class="col col-right">
+        <div class="panel glass controller-panel">
+          <div class="panel-header">
+            <h2>DUAL-MOTOR TELEMETRY</h2>
+            <span class="badge" id="slotBadge">SLOT --</span>
+          </div>
+
+          <div class="controller-visual" id="controllerVisual">
+            <svg viewBox="0 0 360 220" class="xbox-svg" xmlns="http://www.w3.org/2000/svg">
+              <defs>
+                <radialGradient id="leftMotorGlow" cx="50%" cy="50%" r="50%">
+                  <stop offset="0%" stop-color="#ff2e93" stop-opacity="0.95" />
+                  <stop offset="100%" stop-color="#ff2e93" stop-opacity="0" />
+                </radialGradient>
+                <radialGradient id="rightMotorGlow" cx="50%" cy="50%" r="50%">
+                  <stop offset="0%" stop-color="#00f0ff" stop-opacity="0.95" />
+                  <stop offset="100%" stop-color="#00f0ff" stop-opacity="0" />
+                </radialGradient>
+              </defs>
+
+              <!-- Controller Silhouette -->
+              <path
+                d="M95,48 C122,42 238,42 265,48 C295,55 322,95 330,145 C335,176 314,198 290,192 C268,186 250,152 225,146 C195,140 165,140 135,146 C110,152 92,186 70,192 C46,198 25,176 30,145 C38,95 65,55 95,48 Z"
+                fill="rgba(18, 24, 38, 0.9)"
+                stroke="rgba(255,255,255,0.22)"
+                stroke-width="2.5"
+              />
+
+              <!-- Left Heavy Motor Core -->
+              <circle id="leftGlowCircle" cx="76" cy="142" r="36" fill="url(#leftMotorGlow)" opacity="0.2" />
+              <circle cx="76" cy="142" r="18" fill="none" stroke="#ff2e93" stroke-width="2" stroke-dasharray="6 4" id="leftRotor" />
+              <circle cx="76" cy="142" r="7" fill="#ff2e93" />
+
+              <!-- Right Crisp Motor Core -->
+              <circle id="rightGlowCircle" cx="284" cy="142" r="36" fill="url(#rightMotorGlow)" opacity="0.2" />
+              <circle cx="284" cy="142" r="18" fill="none" stroke="#00f0ff" stroke-width="2" stroke-dasharray="4 4" id="rightRotor" />
+              <circle cx="284" cy="142" r="7" fill="#00f0ff" />
+
+              <!-- Xbox Center Guide Button -->
+              <circle cx="180" cy="78" r="13" fill="#0d1322" stroke="rgba(255,255,255,0.35)" stroke-width="2" id="xboxGuideBtn" />
+              <path d="M174,72 L186,84 M186,72 L174,84" stroke="#7cff6b" stroke-width="2" stroke-linecap="round" />
+
+              <!-- Sticks & ABXY -->
+              <circle cx="115" cy="94" r="14" fill="#172033" stroke="rgba(255,255,255,0.2)" stroke-width="2" />
+              <circle cx="215" cy="122" r="14" fill="#172033" stroke="rgba(255,255,255,0.2)" stroke-width="2" />
+              <circle cx="250" cy="78" r="4.5" fill="#ffd166" />
+              <circle cx="262" cy="90" r="4.5" fill="#ff4d6d" />
+              <circle cx="250" cy="102" r="4.5" fill="#7cff6b" />
+              <circle cx="238" cy="90" r="4.5" fill="#4cc9f0" />
+            </svg>
+          </div>
+
+          <div class="motor-readouts">
+            <div class="motor-card left">
+              <div class="motor-head">
+                <span>LEFT (HEAVY / BASS)</span>
+                <span class="mono" id="leftMotorPct">0%</span>
+              </div>
+              <div class="bar-track tall"><div class="bar-fill left-motor" id="leftMotorBar"></div></div>
+              <div class="motor-sub mono" id="leftPwm">0 / 65535</div>
+            </div>
+            <div class="motor-card right">
+              <div class="motor-head">
+                <span>RIGHT (CRISP / HIGH)</span>
+                <span class="mono" id="rightMotorPct">0%</span>
+              </div>
+              <div class="bar-track tall"><div class="bar-fill right-motor" id="rightMotorBar"></div></div>
+              <div class="motor-sub mono" id="rightPwm">0 / 65535</div>
+            </div>
+          </div>
+
+          <div class="pulse-buttons">
+            <button class="btn btn-sm" id="testLeftBtn">TEST LEFT</button>
+            <button class="btn btn-sm" id="testDualBtn">DUAL PULSE</button>
+            <button class="btn btn-sm" id="testRightBtn">TEST RIGHT</button>
+          </div>
+        </div>
+
+        <div class="panel glass">
+          <div class="panel-header">
+            <h2>HAPTIC ENGINE TUNING</h2>
+          </div>
+
+          <div class="mode-grid" id="modeGrid">
+            <button class="mode-btn active" data-mode="dual_split">Dual Split</button>
+            <button class="mode-btn" data-mode="bass_cannon">Bass Cannon</button>
+            <button class="mode-btn" data-mode="beat_pulse">Beat Pulse</button>
+            <button class="mode-btn" data-mode="chill_wave">Chill Wave</button>
+          </div>
+
+          <div class="sliders">
+            <label class="slider-row">
+              <span>Master Intensity <b class="mono" id="masterVal">85%</b></span>
+              <input type="range" id="masterSlider" min="0" max="100" value="85" />
+            </label>
+            <label class="slider-row">
+              <span>Left Motor Gain <b class="mono" id="leftGainVal">1.15x</b></span>
+              <input type="range" id="leftGainSlider" min="0" max="200" value="115" />
+            </label>
+            <label class="slider-row">
+              <span>Right Motor Gain <b class="mono" id="rightGainVal">1.00x</b></span>
+              <input type="range" id="rightGainSlider" min="0" max="200" value="100" />
+            </label>
+            <label class="slider-row">
+              <span>Sensitivity <b class="mono" id="sensVal">1.00x</b></span>
+              <input type="range" id="sensSlider" min="25" max="250" value="100" />
+            </label>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
